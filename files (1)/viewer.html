@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>StreamFlix</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#141414;color:#fff;font-family:'Inter',sans-serif;min-height:100vh}
+
+/* NAV */
+nav{background:linear-gradient(180deg,rgba(0,0,0,0.95) 0%,transparent 100%);padding:18px 48px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.brand{font-size:30px;font-weight:900;color:#e50914;letter-spacing:-1px}
+.nav-right{display:flex;align-items:center;gap:20px}
+.live-pill{display:flex;align-items:center;gap:6px;font-size:13px;color:#aaa}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#46d369;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(1.4)}}
+
+/* HERO BANNER */
+.hero{padding:32px 48px 8px}
+.hero-sub{font-size:12px;font-weight:600;letter-spacing:3px;color:#aaa;text-transform:uppercase;margin-bottom:8px}
+.hero-title{font-size:34px;font-weight:900;line-height:1.1}
+.hero-title span{color:#e50914}
+
+/* NOW WATCHING */
+.now-bar{margin:20px 48px;background:#1a1a1a;border-left:4px solid #46d369;border-radius:0 8px 8px 0;padding:14px 20px;display:none;align-items:center;justify-content:space-between}
+.now-bar.active{display:flex}
+.now-bar-left{display:flex;align-items:center;gap:12px}
+.now-bar-dot{width:10px;height:10px;border-radius:50%;background:#46d369;animation:pulse 1.5s ease-in-out infinite;flex-shrink:0}
+.now-bar-text{font-size:15px;font-weight:700;color:#46d369}
+.now-bar-sub{font-size:12px;color:#aaa;margin-top:2px}
+.stop-btn{background:rgba(229,9,20,0.15);color:#e50914;border:1px solid rgba(229,9,20,0.3);padding:8px 18px;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;font-family:'Inter',sans-serif}
+.stop-btn:hover{background:rgba(229,9,20,0.3)}
+
+/* SECTIONS */
+.section{padding:20px 48px 32px}
+.section-title{font-size:20px;font-weight:700;margin-bottom:16px}
+
+/* VIDEO GRID */
+.video-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px}
+
+/* CARD */
+.vcard{border-radius:4px;overflow:hidden;cursor:pointer;transition:all .2s;position:relative;background:#1a1a1a}
+.vcard:hover{transform:scale(1.05);z-index:10;box-shadow:0 8px 32px rgba(0,0,0,0.8)}
+.vcard.watching{outline:3px solid #46d369}
+.vcard-thumb{height:130px;display:flex;align-items:center;justify-content:center;font-size:56px;background:linear-gradient(135deg,#1f1f1f,#111);position:relative}
+.live-tag{position:absolute;top:8px;left:8px;background:#e50914;color:#fff;font-size:9px;font-weight:700;padding:3px 7px;border-radius:3px;letter-spacing:1px}
+.watching-tag{position:absolute;top:8px;left:8px;background:#46d369;color:#000;font-size:9px;font-weight:700;padding:3px 7px;border-radius:3px;letter-spacing:1px}
+.vc-badge{position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,0.75);color:#fff;font-size:10px;padding:2px 7px;border-radius:4px}
+.vcard-body{padding:10px 12px 14px}
+.vcard-title{font-size:13px;font-weight:600;margin-bottom:4px;line-height:1.3}
+.vcard-cat{font-size:11px;color:#aaa}
+.watch-btn{display:block;width:100%;margin-top:10px;padding:9px;border-radius:4px;border:none;font-family:'Inter',sans-serif;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
+.watch-btn.play{background:#fff;color:#000}
+.watch-btn.play:hover{background:#ddd}
+.watch-btn.stop{background:transparent;color:#e50914;border:1px solid #e50914}
+.watch-btn.stop:hover{background:rgba(229,9,20,0.1)}
+
+@media(max-width:600px){
+  nav,.hero,.now-bar,.section{padding-left:18px;padding-right:18px}
+  .video-grid{grid-template-columns:repeat(2,1fr)}
+  .hero-title{font-size:24px}
+  .brand{font-size:22px}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">StreamFlix</div>
+  <div class="nav-right">
+    <div class="live-pill">
+      <div class="live-dot"></div>
+      <span id="totalViewers">0</span>&nbsp;watching now
+    </div>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="hero-sub">Live Now</div>
+  <div class="hero-title">Watch <span>Live Streams</span></div>
+</div>
+
+<!-- NOW WATCHING BAR -->
+<div class="now-bar" id="nowBar">
+  <div class="now-bar-left">
+    <div class="now-bar-dot"></div>
+    <div>
+      <div class="now-bar-text" id="nowTitle">Watching</div>
+      <div class="now-bar-sub">Live streaming now</div>
+    </div>
+  </div>
+  <button class="stop-btn" onclick="stopWatching()">Stop Watching</button>
+</div>
+
+<!-- VIDEOS -->
+<div class="section">
+  <div class="section-title">Live Streams</div>
+  <div class="video-grid" id="videoGrid"></div>
+</div>
+
+<script>
+var WS_BASE = (location.protocol==='https:'?'wss':'ws')+'://'+location.host;
+var API = location.origin;
+var viewerId = 'v_'+Math.random().toString(36).substr(2,8);
+var currentWs = null;
+var currentVideoId = null;
+var videoData = [];
+
+var CATEGORIES = {
+  'VID-001':'Sports','VID-002':'Education','VID-003':'News',
+  'VID-004':'Sports','VID-005':'Tech','VID-006':'Music',
+  'VID-007':'Education','VID-008':'News'
+};
+
+function loadVideos() {
+  fetch(API+'/api/videos')
+    .then(function(r){return r.json();})
+    .then(function(data){
+      videoData = data;
+      renderGrid();
+      updateTotalViewers();
+    })
+    .catch(function(){
+      videoData=[
+        {id:'VID-001',title:'Premier League Live',thumbnail:'⚽',nodes:[]},
+        {id:'VID-002',title:'Quantum Physics Lecture',thumbnail:'⚛',nodes:[]},
+        {id:'VID-003',title:'Tamil Nadu News 24/7',thumbnail:'📺',nodes:[]},
+        {id:'VID-004',title:'IPL Highlights',thumbnail:'🏏',nodes:[]},
+        {id:'VID-005',title:'Tech Decoded',thumbnail:'💻',nodes:[]},
+        {id:'VID-006',title:'Live Concert',thumbnail:'🎵',nodes:[]},
+        {id:'VID-007',title:'DataScience Class',thumbnail:'📊',nodes:[]},
+        {id:'VID-008',title:'Breaking News',thumbnail:'📰',nodes:[]},
+      ];
+      renderGrid();
+    });
+}
+
+function getViewers(v) {
+  var total = 0;
+  if (v.nodes) for (var j=0;j<v.nodes.length;j++) total += v.nodes[j].viewers||0;
+  return total;
+}
+
+function updateTotalViewers() {
+  var total = 0;
+  for (var i=0;i<videoData.length;i++) total += getViewers(videoData[i]);
+  document.getElementById('totalViewers').textContent = total.toLocaleString();
+}
+
+function renderGrid() {
+  var grid = document.getElementById('videoGrid');
+  grid.innerHTML = '';
+  for (var i=0;i<videoData.length;i++) {
+    var v = videoData[i];
+    var isW = currentVideoId === v.id;
+    var viewers = getViewers(v);
+    var cat = CATEGORIES[v.id] || 'Entertainment';
+
+    var card = document.createElement('div');
+    card.className = 'vcard'+(isW?' watching':'');
+    card.id = 'card-'+v.id;
+    card.innerHTML =
+      '<div class="vcard-thumb">'+
+        (v.thumbnail||'🎬')+
+        (isW?'<div class="watching-tag">▶ WATCHING</div>':'<div class="live-tag">LIVE</div>')+
+        '<div class="vc-badge">👁 <span id="vc-'+v.id+'">'+viewers+'</span></div>'+
+      '</div>'+
+      '<div class="vcard-body">'+
+        '<div class="vcard-title">'+v.title+'</div>'+
+        '<div class="vcard-cat">'+cat+'</div>'+
+        '<button class="watch-btn '+(isW?'stop':'play')+'" onclick="toggleWatch(\''+v.id+'\')">'+
+          (isW?'Stop Watching':'▶ Watch Now')+
+        '</button>'+
+      '</div>';
+    grid.appendChild(card);
+  }
+  updateTotalViewers();
+}
+
+function toggleWatch(videoId) {
+  if (currentVideoId===videoId) stopWatching();
+  else startWatching(videoId);
+}
+
+function startWatching(videoId) {
+  if (currentWs) currentWs.close();
+  currentVideoId = videoId;
+
+  var video = null;
+  for (var i=0;i<videoData.length;i++) if (videoData[i].id===videoId){video=videoData[i];break;}
+
+  document.getElementById('nowTitle').textContent = video ? video.title : videoId;
+  document.getElementById('nowBar').classList.add('active');
+  renderGrid();
+
+  var ws = new WebSocket(WS_BASE+'/ws/viewer/'+viewerId+'/'+videoId);
+  currentWs = ws;
+
+  ws.onmessage = function(e) {
+    var msg = JSON.parse(e.data);
+    var vcEl = document.getElementById('vc-'+videoId);
+    if (vcEl) vcEl.textContent = (msg.viewers||0).toLocaleString();
+    updateTotalViewers();
+  };
+
+  ws.onclose = function() {
+    if (currentVideoId===videoId) stopWatching();
+  };
+}
+
+function stopWatching() {
+  if (currentWs) currentWs.close();
+  currentWs = null;
+  currentVideoId = null;
+  document.getElementById('nowBar').classList.remove('active');
+  renderGrid();
+}
+
+// Refresh viewer counts every 5s
+setInterval(function(){
+  fetch(API+'/api/videos')
+    .then(function(r){return r.json();})
+    .then(function(data){
+      for (var i=0;i<data.length;i++){
+        var v=data[i];
+        var viewers=0;
+        if(v.nodes) for(var j=0;j<v.nodes.length;j++) viewers+=v.nodes[j].viewers||0;
+        var el=document.getElementById('vc-'+v.id);
+        if(el&&v.id!==currentVideoId) el.textContent=viewers.toLocaleString();
+      }
+      videoData=data;
+      updateTotalViewers();
+    }).catch(function(){});
+},5000);
+
+loadVideos();
+</script>
+</body>
+</html>

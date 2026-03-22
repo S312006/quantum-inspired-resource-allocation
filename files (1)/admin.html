@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Quantum Admin — Resource Monitor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#050a14;color:#e8f4ff;font-family:'Syne',sans-serif;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,200,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,200,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0}
+.shell{position:relative;z-index:1;padding:14px 20px;max-width:1200px;margin:0 auto}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid rgba(0,200,255,0.12)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-icon{width:34px;height:34px;border-radius:8px;background:linear-gradient(135deg,#00c8ff,#7b2fff);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;color:#fff;font-family:'Space Mono',monospace}
+.logo-text{font-size:18px;font-weight:800;letter-spacing:2px;color:#00c8ff}
+.logo-sub{font-size:10px;color:#5a7a9a;letter-spacing:1px;font-family:'Space Mono',monospace}
+.hright{display:flex;align-items:center;gap:16px}
+.live-pill{display:flex;align-items:center;gap:6px;font-size:12px;font-family:'Space Mono',monospace;color:#00e878}
+.pulse{width:7px;height:7px;border-radius:50%;background:#00e878;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.3)}}
+.clock{font-size:11px;font-family:'Space Mono',monospace;color:#5a7a9a}
+.viewer-link{font-size:12px;font-family:'Space Mono',monospace;color:#00c8ff;text-decoration:none;border:1px solid rgba(0,200,255,0.3);padding:5px 12px;border-radius:6px}
+.viewer-link:hover{background:rgba(0,200,255,0.1)}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.ctrl-btn{padding:7px 16px;border-radius:8px;border:1px solid rgba(0,200,255,0.2);background:#0d1e35;color:#e8f4ff;font-family:'Space Mono',monospace;font-size:11px;cursor:pointer;letter-spacing:1px;font-weight:700;transition:all .2s}
+.ctrl-btn:hover{border-color:#00c8ff;color:#00c8ff}
+.ctrl-btn.primary{border-color:rgba(123,47,255,0.5);color:#7b2fff}
+.ctrl-btn.primary:hover{background:rgba(123,47,255,0.15)}
+.ctrl-btn.danger{border-color:rgba(255,59,107,0.4);color:#ff3b6b}
+.ctrl-btn.danger:hover{background:rgba(255,59,107,0.12)}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.mc{background:#0d1e35;border:1px solid rgba(0,200,255,0.12);border-radius:10px;padding:12px;position:relative;overflow:hidden}
+.mc::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.mc.blue::before{background:#00c8ff}.mc.purple::before{background:#7b2fff}
+.mc.green::before{background:#00e878}.mc.warn::before{background:#f5a623}
+.mc-label{font-size:10px;color:#5a7a9a;letter-spacing:1.5px;font-family:'Space Mono',monospace;margin-bottom:5px;text-transform:uppercase}
+.mc-val{font-size:24px;font-weight:800;font-family:'Space Mono',monospace;line-height:1}
+.mc-val.blue{color:#00c8ff}.mc-val.purple{color:#7b2fff}.mc-val.green{color:#00e878}.mc-val.warn{color:#f5a623}
+.mc-sub{font-size:10px;color:#5a7a9a;font-family:'Space Mono',monospace;margin-top:4px}
+.main-grid{display:grid;grid-template-columns:1fr 300px;gap:14px;margin-bottom:14px}
+.sc{background:#0d1e35;border:1px solid rgba(0,200,255,0.12);border-radius:12px;overflow:hidden}
+.sc-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid rgba(0,200,255,0.1)}
+.sc-title{font-size:11px;font-weight:700;letter-spacing:1.5px;font-family:'Space Mono',monospace;color:#00c8ff}
+.sc-body{padding:10px 14px}
+.vrow{display:grid;grid-template-columns:1fr 70px 70px 110px 32px;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid rgba(0,200,255,0.05);font-size:11px;font-family:'Space Mono',monospace}
+.vrow:last-child{border-bottom:none}
+.vrow-head{opacity:.4;font-size:10px;padding-bottom:6px}
+.vname{font-weight:700;font-size:11px}
+.vid{font-size:10px;color:#5a7a9a}
+.vcnt{text-align:right;color:#00c8ff;font-weight:700}
+.nbadge{text-align:center;font-size:10px;padding:2px 5px;border-radius:4px;font-weight:700}
+.nbadge.ok{background:rgba(0,232,120,0.15);color:#00e878}
+.nbadge.warning{background:rgba(245,166,35,0.15);color:#f5a623}
+.nbadge.critical{background:rgba(255,59,107,0.15);color:#ff3b6b}
+.lbar{height:5px;background:rgba(255,255,255,0.05);border-radius:2px;overflow:hidden}
+.lfill{height:100%;border-radius:2px;transition:width .5s}
+.lfill.ok{background:#00e878}.lfill.warning{background:#f5a623}.lfill.critical{background:#ff3b6b}
+.lpct{font-size:10px;color:#5a7a9a;text-align:right;margin-top:1px}
+.ai-btn{width:26px;height:26px;border-radius:5px;border:none;cursor:pointer;background:rgba(123,47,255,0.2);color:#7b2fff;font-size:10px;font-weight:700;font-family:'Space Mono',monospace;transition:all .2s}
+.ai-btn:hover{background:rgba(123,47,255,0.4);transform:scale(1.1)}
+.node-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.nc{background:#0a1628;border:1px solid rgba(0,200,255,0.1);border-radius:8px;padding:8px;text-align:center;position:relative;overflow:hidden;transition:border-color .3s}
+.nc::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;border-radius:0 0 8px 8px}
+.nc.ok{border-color:rgba(0,232,120,0.2)}.nc.ok::after{background:#00e878}
+.nc.warning{border-color:rgba(245,166,35,0.3)}.nc.warning::after{background:#f5a623}
+.nc.critical{border-color:rgba(255,59,107,0.4);animation:blink .8s ease-in-out infinite}.nc.critical::after{background:#ff3b6b}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.7}}
+.nc-id{font-size:9px;font-weight:700;font-family:'Space Mono',monospace;color:#5a7a9a}
+.nc-load{font-size:17px;font-weight:800;font-family:'Space Mono',monospace}
+.nc-load.ok{color:#00e878}.nc-load.warning{color:#f5a623}.nc-load.critical{color:#ff3b6b}
+.nc-v{font-size:9px;color:#5a7a9a;font-family:'Space Mono',monospace}
+.qrow{display:flex;align-items:center;gap:3px;padding:3px 0}
+.qwire{flex:1;height:1px;background:rgba(0,200,255,0.2)}
+.qgate{width:22px;height:22px;border-radius:3px;border:1px solid rgba(0,200,255,0.4);display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:700;font-family:'Space Mono',monospace;color:#00c8ff;background:rgba(0,200,255,0.08);flex-shrink:0}
+.qgate.meas{border-color:rgba(123,47,255,0.5);color:#7b2fff;background:rgba(123,47,255,0.1)}
+.qlabel{font-size:9px;color:#5a7a9a;font-family:'Space Mono',monospace;min-width:24px}
+.ai-log{max-height:170px;overflow-y:auto}
+.ai-log::-webkit-scrollbar{width:3px}
+.ai-log::-webkit-scrollbar-thumb{background:rgba(0,200,255,0.2);border-radius:2px}
+.log-row{display:flex;gap:8px;padding:6px 0;border-bottom:1px solid rgba(0,200,255,0.04);font-size:10px;font-family:'Space Mono',monospace}
+.log-row:last-child{border-bottom:none}
+.lt{color:#5a7a9a;min-width:62px}
+.ltype{min-width:44px;font-weight:700}
+.ltype.ai{color:#7b2fff}.ltype.qnt{color:#00c8ff}.ltype.sys{color:#00e878}.ltype.warn{color:#f5a623}
+.lmsg{color:#e8f4ff;flex:1;line-height:1.5}
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.conn-bar{padding:7px 20px;font-size:11px;font-family:'Space Mono',monospace;text-align:center;display:none}
+.conn-bar.show{display:block}
+.conn-bar.err{background:rgba(255,59,107,0.12);border-bottom:1px solid rgba(255,59,107,0.25);color:#ff3b6b}
+.conn-bar.ok{background:rgba(0,232,120,0.1);border-bottom:1px solid rgba(0,232,120,0.2);color:#00e878}
+@media(max-width:700px){.metrics{grid-template-columns:repeat(2,1fr)}.main-grid{grid-template-columns:1fr}.bottom-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="conn-bar show err" id="connBar">Connecting to Quantum server...</div>
+
+<div class="shell">
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">Q</div>
+      <div>
+        <div class="logo-text">QUANTUM ADMIN</div>
+        <div class="logo-sub">AI Resource Allocation Monitor</div>
+      </div>
+    </div>
+    <div class="hright">
+      <div class="live-pill"><div class="pulse"></div> LIVE</div>
+      <div class="clock" id="clock">--:--:--</div>
+      <a href="/" class="viewer-link">Viewer Page</a>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="ctrl-btn primary" onclick="doRebalance()">AI REBALANCE</button>
+    <button class="ctrl-btn danger"  onclick="doSpike('VID-004')">SPIKE IPL</button>
+    <button class="ctrl-btn danger"  onclick="doSpike('VID-001')">SPIKE Premier League</button>
+    <div style="flex:1"></div>
+    <span style="font-size:11px;font-family:'Space Mono',monospace;color:#5a7a9a">QUBITS: <span style="color:#00c8ff">12</span></span>
+  </div>
+
+  <div class="metrics">
+    <div class="mc blue"><div class="mc-label">Total Viewers</div><div class="mc-val blue" id="mTotalV">0</div><div class="mc-sub">Live connections</div></div>
+    <div class="mc purple"><div class="mc-label">Active Nodes</div><div class="mc-val purple" id="mNodes">0 / 9</div><div class="mc-sub" id="mNodesSub">Checking...</div></div>
+    <div class="mc green"><div class="mc-label">AI Allocations</div><div class="mc-val green" id="mAlloc">0</div><div class="mc-sub">Since session start</div></div>
+    <div class="mc warn"><div class="mc-label">Avg Load</div><div class="mc-val warn" id="mLoad">0%</div><div class="mc-sub" id="mLoadSub">Optimal</div></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="sc">
+      <div class="sc-head"><span class="sc-title">LIVE VIDEO STREAMS</span><span style="font-size:10px;font-family:'Space Mono',monospace;color:#5a7a9a">8 streams</span></div>
+      <div class="sc-body" style="padding:4px 10px">
+        <div class="vrow vrow-head"><span>VIDEO</span><span style="text-align:right">VIEWERS</span><span>LOAD</span><span>NODE</span><span></span></div>
+        <div id="videoList"></div>
+      </div>
+    </div>
+    <div class="sc">
+      <div class="sc-head"><span class="sc-title">NODE CLUSTER</span><span style="font-size:10px;font-family:'Space Mono',monospace;color:#5a7a9a">3x3</span></div>
+      <div class="sc-body">
+        <div class="node-grid" id="nodeGrid"></div>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(0,200,255,0.08)">
+          <div style="font-size:9px;font-family:'Space Mono',monospace;color:#5a7a9a;margin-bottom:6px;letter-spacing:1px">QUANTUM CIRCUIT</div>
+          <div id="qCircuit"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-grid">
+    <div class="sc">
+      <div class="sc-head"><span class="sc-title">AI DECISION LOG</span><span style="font-size:10px;font-family:'Space Mono',monospace;color:#7b2fff">ACTIVE</span></div>
+      <div class="sc-body" style="padding:4px 10px"><div class="ai-log" id="aiLog"></div></div>
+    </div>
+    <div class="sc">
+      <div class="sc-head"><span class="sc-title">NODE LOAD CHART</span><span style="font-size:10px;font-family:'Space Mono',monospace;color:#5a7a9a">REAL-TIME</span></div>
+      <div class="sc-body"><div style="position:relative;height:180px"><canvas id="loadChart"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var ws, chart;
+var nodesData  = [];
+var videosData = [];
+var logData    = [];
+
+setInterval(function() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('en-IN');
+}, 1000);
+
+// ── CONNECT to Python backend /ws/admin ──
+function connect() {
+  var bar = document.getElementById('connBar');
+  bar.className = 'conn-bar show err';
+  bar.textContent = 'Connecting...';
+
+  ws = new WebSocket('ws://' + location.host + '/ws/admin');
+
+  ws.onopen = function() {
+    bar.className = 'conn-bar show ok';
+    bar.textContent = 'Connected!';
+    setTimeout(function() { bar.classList.remove('show'); }, 2000);
+  };
+
+  // ── Python backend sends: { ts, metrics, nodes, videos, log } ──
+  ws.onmessage = function(e) {
+    var msg = JSON.parse(e.data);
+    applyState(msg);
+  };
+
+  ws.onclose = function() {
+    bar.className = 'conn-bar show err';
+    bar.textContent = 'Disconnected — reconnecting...';
+    setTimeout(connect, 2000);
+  };
+
+  ws.onerror = function() {
+    bar.className = 'conn-bar show err';
+    bar.textContent = 'Error — is uvicorn running?';
+  };
+}
+
+// ── READ Python backend data format exactly ──
+function applyState(msg) {
+  // Python sends: msg.nodes, msg.videos, msg.log, msg.metrics
+  if (msg.nodes)  nodesData  = msg.nodes;
+  if (msg.videos) videosData = msg.videos;
+  if (msg.log)    logData    = msg.log;
+
+  var m = msg.metrics || {};
+  // Python metrics keys: total_viewers, allocations, active_nodes
+  document.getElementById('mTotalV').textContent = (m.total_viewers || 0).toLocaleString();
+  document.getElementById('mAlloc').textContent  = (m.allocations   || 0).toLocaleString();
+  document.getElementById('mNodes').textContent  = (m.active_nodes  || 0) + ' / 9';
+
+  var critN = nodesData.filter(function(n){ return n.status === 'critical'; }).length;
+  var warnN = nodesData.filter(function(n){ return n.status === 'warning';  }).length;
+  document.getElementById('mNodesSub').textContent =
+    critN > 0 ? critN + ' node(s) critical' :
+    warnN > 0 ? warnN + ' warning(s)' : 'All healthy';
+
+  var sum = nodesData.reduce(function(s,n){ return s+(n.load||0); }, 0);
+  var avg = nodesData.length ? Math.round(sum / nodesData.length) : 0;
+  document.getElementById('mLoad').textContent    = avg + '%';
+  document.getElementById('mLoadSub').textContent = avg>80?'Overloaded':avg>60?'Elevated':'Optimal';
+
+  renderVideos();
+  renderNodes();
+  renderLog();
+  updateChart();
+}
+
+// ── VIDEOS — Python sends nodes array per video ──
+function renderVideos() {
+  var html = '';
+  for (var i = 0; i < videosData.length; i++) {
+    var v = videosData[i];
+
+    // Sum all viewers across all nodes for this video
+    var totalV = 0;
+    var nodesList = v.nodes || [];
+    for (var j = 0; j < nodesList.length; j++) {
+      totalV += nodesList[j].viewers || 0;
+    }
+
+    // Primary node = first node with viewers
+    var primaryNodeId = '—';
+    for (var j = 0; j < nodesList.length; j++) {
+      if (nodesList[j].viewers > 0) { primaryNodeId = nodesList[j].node; break; }
+    }
+    if (primaryNodeId === '—' && nodesList.length > 0) primaryNodeId = nodesList[0].node;
+
+    // Find node status from nodesData
+    var nodeObj = null;
+    for (var j = 0; j < nodesData.length; j++) {
+      if (nodesData[j].id === primaryNodeId) { nodeObj = nodesData[j]; break; }
+    }
+    var sc   = nodeObj ? (nodeObj.status || 'ok') : 'ok';
+    var load = nodeObj ? (nodeObj.load_display || nodeObj.load || 0) : 0;
+
+    html += '<div class="vrow">';
+    html += '<div><div class="vname">' + (v.title||v.id||'').slice(0,18) + '</div><div class="vid">' + (v.id||'') + '</div></div>';
+    html += '<div class="vcnt">' + totalV + '</div>';
+    html += '<div><div class="lbar"><div class="lfill ' + sc + '" style="width:' + Math.min(load,100) + '%"></div></div><div class="lpct">' + load + '%</div></div>';
+    html += '<div class="nbadge ' + sc + '">' + primaryNodeId + '</div>';
+    html += '<button class="ai-btn" onclick="doRebalance()">AI</button>';
+    html += '</div>';
+  }
+  document.getElementById('videoList').innerHTML = html;
+}
+
+// ── NODES — Python sends: id, viewers, load, load_display, status ──
+function renderNodes() {
+  var html = '';
+  for (var i = 0; i < nodesData.length; i++) {
+    var n = nodesData[i];
+    var load = n.load_display || n.load || 0;
+    var sc   = n.status || 'ok';
+    html += '<div class="nc ' + sc + '">';
+    html += '<div class="nc-id">'   + n.id + '</div>';
+    html += '<div class="nc-load '  + sc + '">' + load + '%</div>';
+    html += '<div class="nc-v">'    + (n.viewers||0) + 'v</div>';
+    html += '</div>';
+  }
+  document.getElementById('nodeGrid').innerHTML = html;
+}
+
+// ── LOG — Python sends: time, type, msg ──
+function renderLog() {
+  var html = '';
+  var entries = logData.slice(0, 12);
+  for (var i = 0; i < entries.length; i++) {
+    var e = entries[i];
+    var type = e.type || 'sys';
+    html += '<div class="log-row">';
+    html += '<span class="lt">'             + (e.time||'') + '</span>';
+    html += '<span class="ltype ' + type + '">[' + type.toUpperCase() + ']</span>';
+    html += '<span class="lmsg">'           + (e.msg||'')  + '</span>';
+    html += '</div>';
+  }
+  document.getElementById('aiLog').innerHTML = html;
+}
+
+// ── QUANTUM CIRCUIT ──
+(function() {
+  var el = document.getElementById('qCircuit');
+  var rows = [
+    ['q0', ['H','CX','RZ','M']],
+    ['q1', ['X','H','CX','M']],
+    ['q2', ['RZ','CX','H','M']]
+  ];
+  for (var i = 0; i < rows.length; i++) {
+    var row = document.createElement('div');
+    row.className = 'qrow';
+    var h = '<div class="qlabel">|' + rows[i][0] + ')</div>';
+    for (var j = 0; j < rows[i][1].length; j++) {
+      var g = rows[i][1][j];
+      h += '<div class="qwire"></div><div class="qgate ' + (g==='M'?'meas':'') + '">' + g + '</div>';
+    }
+    h += '<div class="qwire"></div>';
+    row.innerHTML = h;
+    el.appendChild(row);
+  }
+})();
+
+// ── CHART ──
+function initChart() {
+  var ctx = document.getElementById('loadChart').getContext('2d');
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: nodesData.map(function(n){ return n.id; }),
+      datasets: [{
+        label: 'Load %',
+        data: nodesData.map(function(n){ return n.load||0; }),
+        backgroundColor: nodesData.map(function(n){ return n.status==='critical'?'rgba(255,59,107,0.7)':n.status==='warning'?'rgba(245,166,35,0.7)':'rgba(0,200,255,0.5)'; }),
+        borderColor:     nodesData.map(function(n){ return n.status==='critical'?'#ff3b6b':n.status==='warning'?'#f5a623':'#00c8ff'; }),
+        borderWidth: 1, borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color:'#5a7a9a', font:{ family:'Space Mono', size:9 } }, grid: { color:'rgba(0,200,255,0.04)' } },
+        y: { min:0, max:100, ticks: { color:'#5a7a9a', font:{ family:'Space Mono', size:9 }, callback: function(v){ return v+'%'; } }, grid: { color:'rgba(0,200,255,0.04)' } }
+      }
+    }
+  });
+}
+
+function updateChart() {
+  if (!chart) { if (nodesData.length) initChart(); return; }
+  chart.data.labels = nodesData.map(function(n){ return n.id; });
+  chart.data.datasets[0].data            = nodesData.map(function(n){ return n.load||0; });
+  chart.data.datasets[0].backgroundColor = nodesData.map(function(n){ return n.status==='critical'?'rgba(255,59,107,0.7)':n.status==='warning'?'rgba(245,166,35,0.7)':'rgba(0,200,255,0.5)'; });
+  chart.data.datasets[0].borderColor     = nodesData.map(function(n){ return n.status==='critical'?'#ff3b6b':n.status==='warning'?'#f5a623':'#00c8ff'; });
+  chart.update('none');
+}
+
+// ── ACTIONS — Python backend accepts action:'rebalance' ──
+function doRebalance() {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify({ action: 'rebalance' }));
+}
+
+function doSpike(vid) {
+  fetch('/api/spike/' + vid, { method: 'POST' });
+}
+
+connect();
+</script>
+</body>
+</html>
